@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>مشوار</title>
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box;font-family:Tahoma,sans-serif}
+body{max-width:430px;margin:auto;padding:16px;line-height:1.7}
+button,select,input{width:100%;font-size:1rem;padding:10px;margin:4px 0;border-radius:8px;border:1px solid #789}
+.go{background:#00685f;color:#fff;border:0}
+label.d{display:inline-block;margin:4px 0 4px 14px}label.d input{width:auto}
+pre{white-space:pre-wrap;border:1px solid #789;border-radius:8px;padding:10px}
+</style>
+</head>
+<body><main id="app">جاري التحميل…</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ===== حطي بيانات مشروعك هنا =====
+const URL_='https://eqektivxgasghlagfrrp.supabase.co', KEY='sb_publishable_bSZql1hyzF9CRTXd5CBb_g_QyuJTzme';
+const PAY='01145165767', FARE=[70,70,75,75];
+const split=s=>s.split('|');
+const T=[
+ {r:0,time:'8:00',wait:'دقيقتين',s:split('أول جمال|الفاروقية|مترو قباء|هشام بركات|بدر لاند|ميدان النزهة|العرب|بن البرازيلي|مستشفى مصر الجديدة|مقابل شارع السبا|دوران جسر السويس|سوق العصر الخليفة|ميدان محمد زكي|سلم سما دائري'),m:'8:00 8:02 8:04 8:07 8:09 8:12 8:15 8:20 8:25 8:30 8:33 8:40 8:52 8:55'},
+ {r:0,time:'8:50',wait:'3 دقائق',s:split('اول جمال|عماير الفاروقيه|كشري الزعيم|محطه هشام بركات|النزهه|عصائر هند الف مسكن|نازله كوبري التجنيده|خليفه المامون الاشاره'),m:'8:50 8:55 8:58 9:00 9:07 9:10 9:20 9:25'},
+ {r:1,time:'4:40',wait:'دقيقتين',s:split('جراند مول|شارع النادي الجديد|اللاسلكي توتال|خير زمان زهراء|أوسكار زهراء|إشارة ش الخمسين|ميدان كارفور|سلم أديداس دائري|سلم البارون دائري|سلم سما دائري|ميدان محمد زكي'),m:'4:40 4:44 4:50 4:55 4:57 5:02 5:05 5:07 5:09 5:10 5:17'},
+ {r:1,time:'5:25',wait:'دقيقتين',s:split('حلوان الزراعي|ميدان كورسعيد|ميدان فيكتوريا|أول شارع النادي|اللاسلكي توتال|خير زمان الساعة|أوسكار زهراء|إشارة الخمسين|توتال شارع كارفور|ميدان كارفور|سلم أديداس|سلم البارون|سلم سما دائري|ميدان محمد زكي'),m:'5:25 5:29 5:32 5:37 5:39 5:43 5:45 5:47 5:49 5:50 5:53 5:55 5:57 6:02'}
+];
+const route=t=>t.r?'المعادي الى جسر السويس':'جسر السويس الى المعادي';
+const stops=t=>t.s.map((s,i)=>s+' '+t.m.split(' ')[i]);
+const dayName=d=>new Date(d+'T12:00').toLocaleDateString('ar-EG',{weekday:'long'});
+const iso=d=>d.toLocaleDateString('en-CA');
+const nextDays=[...Array(8).keys()].map(i=>{const d=new Date();d.setDate(d.getDate()+i);return d}).filter(d=>d.getDay()<5).map(iso).slice(0,5);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const $=i=>document.getElementById(i), all=q=>document.querySelectorAll(q), app=$('app');
+const opts=(a,sel)=>a.map((x,i)=>`<option value="${i}" ${i==sel?'selected':''}>${x}</option>`).join('');
+const fail=e=>alert(e.code==='23505'?'إنت حاجز الرحلة دي قبل كده':e.message==='closed'?'ميعاد الحجز أو الإلغاء خلص':'حصلت مشكلة، راجع البيانات والنت وجرب تاني');
+let db,token,trip=0;
+
+async function rider(){
+ const {data,error}=await db.rpc('mine',{p_token:token});
+ if(error)return app.textContent='مش قادر أتصل، اقفل وافتح تاني.';
+ const t=T[trip];
+ app.innerHTML=`<h2>احجز مشوارك</h2>
+ <select id="trip">${opts(T.map(t=>`${t.time} من ${route(t)} (${FARE[T.indexOf(t)]} جنيه)`),trip)}</select>
+ <select id="stop">${opts(stops(t))}</select>
+ <div>${nextDays.map(d=>`<label class="d"><input type="checkbox" value="${d}"> ${dayName(d)} ${d.slice(8)}/${d.slice(5,7)}</label>`).join('')}</div>
+ <input id="nm" placeholder="الاسم ثنائي"><input id="ph" type="tel" placeholder="رقم التليفون 01…">
+ <select id="seats">${[1,2,3,4].map(n=>`<option value="${n}">${n} كرسي</option>`).join('')}</select>
+ <p>الدفع بانستاباي على <b dir="ltr">${PAY}</b>. حجز الـ5 أيام بيتدفع آخر الأسبوع.</p>
+ <button class="go" id="ok">احجز</button><h2>حجوزاتي</h2>`+
+ (data.map(b=>`<p>${dayName(b.ride_date)} ${b.ride_date}، ${T[b.trip].time}، ${b.seats*FARE[b.trip]} جنيه</p>
+ <select data-stop="${b.id}">${opts(stops(T[b.trip]),b.stop)}</select>
+ ${b.weekly?'':`<button data-sent="${b.id}" ${b.sent?'disabled':''}>${b.sent?'اتسجل إنك حولت':'حولت المبلغ'}</button>`}
+ <button data-cancel="${b.id}">إلغاء</button>`).join('')||'<p>لسه مفيش حجوزات.</p>');
+ $('trip').onchange=e=>{trip=+e.target.value;rider()};
+ $('ok').onclick=async()=>{
+  const dates=[...all('input:checked')].map(x=>x.value),name=$('nm').value.trim(),phone=$('ph').value.trim();
+  if(!dates.length||name.length<3||!/^01\d{9}$/.test(phone))return alert('اختار الأيام واكتب اسمك ورقمك صح');
+  $('ok').disabled=true;
+  const {error}=await db.rpc('book',{p_token:token,p_name:name,p_phone:phone,p_trip:trip,p_stop:+$('stop').value,p_seats:+$('seats').value,p_dates:dates});
+  if(error){fail(error);$('ok').disabled=false}else rider();
+ };
+ const act=async(id,a,s)=>{const {error}=await db.rpc('act',{p_token:token,p_id:id,p_action:a,p_stop:s??null});if(error)fail(error);rider()};
+ all('[data-sent]').forEach(e=>e.onclick=()=>act(e.dataset.sent,'sent'));
+ all('[data-cancel]').forEach(e=>e.onclick=()=>confirm('تأكيد الإلغاء؟')&&act(e.dataset.cancel,'cancel'));
+ all('[data-stop]').forEach(e=>e.onchange=()=>act(e.dataset.stop,'stop',+e.value));
+}
+
+let day=nextDays[0],timer;
+async function admin(){
+ clearTimeout(timer);
+ const {data:{session}}=await db.auth.getSession();
+ if(!session){
+  app.innerHTML='<h2>دخول المشرف</h2><input id="em" type="email" placeholder="الإيميل"><input id="pw" type="password" placeholder="الباسورد"><button class="go" id="in">دخول</button>';
+  $('in').onclick=async()=>{const {error}=await db.auth.signInWithPassword({email:$('em').value,password:$('pw').value});error?alert('البيانات غلط'):admin()};
+  return;
+ }
+ const {data,error}=await db.from('bookings').select('*').eq('ride_date',day).eq('cancelled',false).order('stop');
+ if(error)return app.textContent='مش قادر أجيب القوائم، اعملي تحديث للصفحة.';
+ app.innerHTML=`<h2>القوائم</h2><input id="day" type="date" value="${day}">`+T.map((t,i)=>{
+  const mine=data.filter(b=>b.trip==i), l=mine.filter(b=>b.weekly||b.sent||b.paid);
+  const txt=`اسماء النقط والعملاء رحله الساعه ${t.time} ${t.r?'مساء':'صباحا'} من ${route(t)} يوم ${dayName(day)} الموافق ${day.split('-').reverse().join('/')}\n\nوقت الانتظار ${t.wait} بعد وقت العميل الاساسي\n\n`+
+   stops(t).map((s,n)=>{const p=l.filter(b=>b.stop==n);return `نقطه ${n+1} ${s}`+(p.length?p.map(b=>`\n${b.name} ${b.phone}${b.seats>1?` (${b.seats} كرسي)`:''}`).join(''):' ❌')}).join('\n\n');
+  return `<details><summary>${t.time} (${l.reduce((a,b)=>a+b.seats,0)} كرسي)</summary><pre>${esc(txt)}</pre><button data-copy>انسخي القائمة</button>`+
+   mine.map(b=>`<button data-paid="${b.id}" ${b.paid?'disabled':''}>${esc(b.name)}: ${b.paid?'الدفع اتأكد':b.sent?'قال إنه حول، أكدي':'لسه ما دفعش، أكدي لما يدفع'}</button>`).join('')+'</details>';
+ }).join('');
+ $('day').onchange=e=>{day=e.target.value||day;admin()};
+ all('[data-copy]').forEach(e=>e.onclick=()=>navigator.clipboard.writeText(e.previousElementSibling.textContent).then(()=>e.textContent='اتنسخت'));
+ all('[data-paid]').forEach(e=>e.onclick=async()=>{await db.from('bookings').update({paid:true}).eq('id',e.dataset.paid);admin()});
+ // تحديث تلقائي طول ما مفيش قائمة مفتوحة
+ const again=()=>timer=setTimeout(()=>document.querySelector('details[open]')?again():admin(),15000);again();
+}
+
+try{
+ db=supabase.createClient(URL_,KEY);
+ token=localStorage.getItem('t')||crypto.randomUUID();localStorage.setItem('t',token);
+ location.hash==='#admin'?admin():rider();
+ onhashchange=()=>location.reload();
+}catch(e){app.textContent='لسه محتاج تحطي بيانات المشروع في الملف، أو المتصفح مانع الحفظ.'}
+</script>
+</body>
+</html>
